@@ -20,8 +20,10 @@
 	"license": "MIT",
 	"author": "Nodecraft Inc.",
 	"main": "index.js",
+	"types": "index.d.ts",
 	"files": [
 		"index.js",
+		"index.d.ts",
 		"docs.md"
 	],
 	"scripts": {
@@ -30,7 +32,8 @@
 		"lint": "eslint .",
 		"lint:fix": "eslint . --fix",
 		"mocha": "nyc mocha",
-		"test": "npm run lint && npm run mocha"
+		"test": "npm run lint && npm run test:types && npm run mocha",
+		"test:types": "tsc -p test/types"
 	},
 	"dependencies": {
 		"async": "^3.2.6",

@@ -31,9 +31,11 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: "npm"
       - run: npm ci --ignore-scripts
-      # Lint and coverage results don't vary by runtime, so check and report them once.
+      # Lint, type and coverage results don't vary by runtime, so check and report them once.
       - if: matrix.node == 26
         run: npm run lint
+      - if: matrix.node == 26
+        run: npm run test:types
       - run: npm run mocha
       - if: matrix.node == 26
         run: npm run coverage
