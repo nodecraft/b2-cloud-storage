@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const nock = require('nock');
+const { default: nock } = require('nock'); // nock 15 is ESM-only, so require() returns the module namespace
 
 const b2CloudStorage = require('..');
 
@@ -33,13 +33,13 @@ describe('uploadFile', function() {
 		});
 
 		const upload = nock(uploadHost).persist();
-		upload.post('/b2api/v2/b2_upload_file').reply(function(uri, body) {
-			state.uploads.push({ headers: this.req.headers, body });
+		upload.post('/b2api/v2/b2_upload_file').reply(function(request) {
+			state.uploads.push({ headers: request.headers });
 			if (state.failUploads > 0) {
 				state.failUploads--;
 				return [503, { status: 503, code: 'service_unavailable', message: 'busy' }];
 			}
-			return [200, { fileId: 'small-file-id', contentSha1: this.req.headers['x-bz-content-sha1'] }];
+			return [200, { fileId: 'small-file-id', contentSha1: request.headers.get('x-bz-content-sha1') }];
 		});
 	});
 

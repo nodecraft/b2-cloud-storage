@@ -24,7 +24,8 @@ module.exports = function(mocks, config) {
 		}
 		// every part must be present, a string, and in ascending part order
 		return body.partSha1Array.some((sha, index) => sha !== config.partSha1(index + 1));
-	}).matchHeader('authorization', config.auth.buckets.authToken).reply(function(uri, body) {
+	}).matchHeader('authorization', config.auth.buckets.authToken).reply(async function(request) {
+		const body = await request.json();
 		return [
 			400,
 			{
@@ -36,7 +37,8 @@ module.exports = function(mocks, config) {
 	});
 
 	/* finish large file with valid headers and valid params, and good permissions */
-	mocks.api.post('/b2api/v2/b2_finish_large_file').matchHeader('authorization', config.auth.buckets.authToken).reply(function(uri, body) {
+	mocks.api.post('/b2api/v2/b2_finish_large_file').matchHeader('authorization', config.auth.buckets.authToken).reply(async function(request) {
+		const body = await request.json();
 		return [
 			200,
 			{

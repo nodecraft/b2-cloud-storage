@@ -20,7 +20,9 @@ module.exports = function(mocks, config) {
 						bucketId: config.bucketId,
 						bucketName: config.bucketName,
 						capabilities: [
-							'listBuckets', 'writeFiles', 'deleteFiles',
+							'listBuckets',
+							'writeFiles',
+							'deleteFiles',
 						],
 						namePrefix: null,
 					},
