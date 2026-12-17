@@ -6,7 +6,7 @@ const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 
-const nock = require('nock');
+const { default: nock } = require('nock'); // nock 15 is ESM-only, so require() returns the module namespace
 
 const b2CloudStorage = require('..');
 

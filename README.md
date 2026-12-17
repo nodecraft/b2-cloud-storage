@@ -41,6 +41,32 @@ b2.authorize(function(err){
 ```
 
 
+## TypeScript
+Type definitions are included. Request options, callback results and helper objects are typed against the B2 native API `v2`, which is the default `version`.
+
+```typescript
+import b2CloudStorage = require('b2-cloud-storage');
+// or, with `esModuleInterop` or from an ES module:
+// import b2CloudStorage from 'b2-cloud-storage';
+
+const b2 = new b2CloudStorage({ auth: { accountId: '<accountId>', applicationKey: '<applicationKey>' } });
+
+b2.authorize((err) => {
+	if (err) { throw err; }
+	b2.listFileNames({ bucketId: '<bucketId>', delimiter: '/' }, (err, results) => {
+		if (err) { throw err; }
+		for (const file of results.files) {
+			// folders have no fileId
+			if (file.action !== 'folder') {
+				console.log(file.fileId, file.contentLength);
+			}
+		}
+	});
+});
+```
+
+Types such as `b2CloudStorage.B2File` and `b2CloudStorage.UploadFileOptions` are available on the `b2CloudStorage` namespace. Callbacks follow the Node.js convention used by `@types/node`: when `err` is set, the second argument is B2's raw error body (if any), not the typed result.
+
 ## Documentation
 You can read the [full documentation here](docs.md).
 

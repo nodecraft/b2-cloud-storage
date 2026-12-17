@@ -28,12 +28,14 @@ describe('b2_get_file_info', function() {
 			if (err) {
 				return done(err);
 			}
-			b2.getFileInfo(config.file.source.fileId,
+			b2.getFileInfo(
+				config.file.source.fileId,
 				function(err, results) {
 					assert(err instanceof Error);
 					assert.strictEqual(results.code, 'unauthorized');
 					done();
-				});
+				},
+			);
 		});
 	});
 

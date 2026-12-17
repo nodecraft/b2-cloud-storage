@@ -68,7 +68,8 @@ module.exports = function(mocks, config) {
 
 	/* copy file into an explicit destination bucket, as `copyFile` issues for a small source file */
 	mocks.api.post('/b2api/v2/b2_copy_file', body => Boolean(body.sourceFileId && body.fileName && body.destinationBucketId))
-		.matchHeader('authorization', config.auth.buckets.authToken).reply(function(uri, body) {
+		.matchHeader('authorization', config.auth.buckets.authToken).reply(async function(request) {
+			const body = await request.json();
 			return [
 				200,
 				{

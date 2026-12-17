@@ -2,7 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const nock = require('nock');
+const { default: nock } = require('nock'); // nock 15 is ESM-only, so require() returns the module namespace
 
 const config = require('./config.js');
 console.log('Mocking B2 API server...');

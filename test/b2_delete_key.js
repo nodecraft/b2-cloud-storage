@@ -13,12 +13,14 @@ describe('b2_delete_key', function() {
 			if (err) {
 				return done(err);
 			}
-			b2.deleteKey(undefined,
+			b2.deleteKey(
+				undefined,
 				function(err) {
 					assert(err instanceof Error);
 					assert.strictEqual(err.message, 'required field applicationKeyId is missing');
 					done();
-				});
+				},
+			);
 		});
 	});
 
@@ -28,12 +30,14 @@ describe('b2_delete_key', function() {
 			if (err) {
 				return done(err);
 			}
-			b2.deleteKey(config.auth.none.applicationKeyId,
+			b2.deleteKey(
+				config.auth.none.applicationKeyId,
 				function(err, results) {
 					assert(err instanceof Error);
 					assert.strictEqual(results.code, 'unauthorized');
 					done();
-				});
+				},
+			);
 		});
 	});
 

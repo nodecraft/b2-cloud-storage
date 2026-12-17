@@ -30,7 +30,8 @@ module.exports = function(mocks, config) {
 	});
 
 	/* start large file with valid headers and valid params, and good permissions */
-	mocks.api.post('/b2api/v2/b2_start_large_file').matchHeader('authorization', config.auth.buckets.authToken).reply(function(uri, body) {
+	mocks.api.post('/b2api/v2/b2_start_large_file').matchHeader('authorization', config.auth.buckets.authToken).reply(async function(request) {
+		const body = await request.json();
 		return [
 			200,
 			{

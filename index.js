@@ -172,15 +172,15 @@ const b2CloudStorage = class {
      * @param  {object} options.auth Authentication object
      * @param  {string} options.auth.accountId Backblaze b2 account ID for the API key.
      * @param  {string} options.auth.applicationKey Backblaze b2 application API key.
-     * @param  {number} options.maxSmallFileSize Maximum filesize for the upload to upload as a single upload. Any larger size will be chunked as a Large File upload.
-     * @param  {number} options.maxSmallCopyFileSize Maximum filesize for a copy to run as a single copy. Any larger size will be chunked as a Large File copy.
-     * @param  {number} options.maxCopyWorkers Number of concurrent part copy requests when copying a Large File. Must be a positive integer.
-     * @param  {string} options.url URL hostname to use when authenticating to Backblaze B2. This omits `b2api/` and the version from the URI.
-     * @param  {string} options.version API version used in the Backblaze B2 url. This follows hthe `b2api/` part of the URI.
-     * @param  {number} options.maxPartAttempts Maximum retries each part can reattempt before erroring when uploading a Large File.
-     * @param  {number} options.maxTotalErrors Maximum total errors the collective list of file parts can trigger (below the individual maxPartAttempts) before the Large File upload is considered failed.
-     * @param  {number} options.maxReauthAttempts Maximum times this library will try to reauthenticate if an auth token expires, before assuming failure.
-     * @param  {number} options.defaultUploadConcurrency Default number of concurrent part uploads for large files. Defaults to 4.
+     * @param  {number} [options.maxSmallFileSize=100000000] Maximum filesize for the upload to upload as a single upload. Any larger size will be chunked as a Large File upload. Must be between 100MB and 5GB.
+     * @param  {number} [options.maxSmallCopyFileSize=100000000] Maximum filesize for a copy to run as a single copy. Any larger size will be chunked as a Large File copy. Must be between 5MB and 5GB.
+     * @param  {number} [options.maxCopyWorkers] Number of concurrent part copy requests when copying a Large File. Must be a positive integer. Defaults to the number of available CPUs * 5.
+     * @param  {string} [options.url=https://api.backblazeb2.com] URL hostname used for requests made before `authorize()`, which always authenticates against `https://api.backblazeb2.com`. This omits `b2api/` and the version from the URI.
+     * @param  {string} [options.version=v2] API version used in the Backblaze B2 url. This follows the `b2api/` part of the URI.
+     * @param  {number} [options.maxPartAttempts=3] Maximum retries each part can reattempt before erroring when uploading a Large File.
+     * @param  {number} [options.maxTotalErrors=10] Maximum total errors the collective list of file parts can trigger (below the individual maxPartAttempts) before the Large File upload is considered failed.
+     * @param  {number} [options.maxReauthAttempts=3] Maximum times this library will try to reauthenticate if an auth token expires, before assuming failure.
+     * @param  {number} [options.defaultUploadConcurrency=4] Default number of concurrent part uploads for large files.
      * @return {undefined}
      */
 	constructor(options) {
@@ -227,7 +227,7 @@ const b2CloudStorage = class {
 
 	/**
      * `b2_authorize_account` method, required before calling any B2 API routes.
-     * @param {Function} [callback]
+     * @param {Function} callback
      */
 	authorize(callback) {
 		this.request({
@@ -257,7 +257,7 @@ const b2CloudStorage = class {
      * @param {String} data.fileName The object keyname that is being uploaded.
      * @param {String} data.contentType Content/mimetype required for file download.
      * @param {String} [data.largeFileId] The ID of a large File to resume uploading
-     * @param {String} [data.ignoreFileIdError] When `true` and data.largeFileId is set, the upload will always proceed, even if the given fileId is invalid/old/wrong with a new fileId
+     * @param {Boolean} [data.ignoreFileIdError] When `true` and data.largeFileId is set, the upload will always proceed, even if the given fileId is invalid/old/wrong with a new fileId
      * @param {Function} [data.onUploadProgress] Callback function on progress of entire upload
      * @param {Function} [data.onFileId] Callback function when a fileId is assigned. Triggers at the end of a small file upload. Triggers before the upload of a large file.
      * @param {Number} [data.progressInterval] How frequently the `onUploadProgress` callback is fired during upload
@@ -265,8 +265,11 @@ const b2CloudStorage = class {
      * @param {Object} [data.info] File info metadata for the file.
      * @param {String|false} [data.hash] When a string is provided, skips the whole-file sha1 computation and uses the given hash. Set to `false` to skip hashing entirely; small files will use `do_not_verify`, while large file parts are always verified post-upload against B2's response.
      * @param {('fail_some_uploads'|'expire_some_account_authorization_tokens'|'force_cap_exceeded')} [data.testMode] Enables B2 test mode by setting the `X-Bz-Test-Mode` header, which will cause intermittent artificial failures.
+     * @param {Number} [data.limit] Number of concurrent part uploads for a large file. Defaults to the class `defaultUploadConcurrency`.
+     * @param {Number} [data.maxPartAttempts] Overrides the class `maxPartAttempts` for a small file upload. Ignored for large files.
+     * @param {Number} [data.maxTotalErrors] Overrides the class `maxTotalErrors` for a small file upload. Ignored for large files.
      * @param {Function} [callback]
-     * @returns {object} Returns an object with 3 helper methods: `cancel()`, `progress()`, & `info()`
+     * @returns {object|undefined} Returns an object with 3 helper methods: `cancel()`, `progress()`, & `info()`, or `undefined` when not authorized or `partSize` is under 5MB.
      */
 	uploadFile(filename, data, callback = function() {}) {
 		if (!this.authData) {
@@ -363,7 +366,7 @@ const b2CloudStorage = class {
      * @param {String} data.fileId The ID returned by `b2_start_large_file`. This is the file whose parts will be listed.
      * @param {Number} [data.startPartNumber] The first part to return. If there is a part with this number, it will be returned as the first in the list. If not, the returned list will start with the first part number after this one.
      * @param {Number} [data.maxPartCount] The maximum number of parts to return from this call. The default value is 100, and the maximum allowed is 1000.
-     * @param {Function} [callback]
+     * @param {Function} callback
      */
 	listParts(data, callback) {
 		return this.request({
@@ -380,7 +383,7 @@ const b2CloudStorage = class {
      * @param {String} [data.namePrefix] When a `namePrefix` is provided, only files whose names match the prefix will be returned. When using an application key that is restricted to a name prefix, you must provide a prefix here that is at least as restrictive.
      * @param {String} [data.startFileId] The first upload to return. If there is an upload with this ID, it will be returned in the list. If not, the first upload after this the first one after this ID.
      * @param {Number} [data.maxFileCount] The maximum number of files to return from this call. The default value is 100, and the maximum allowed is 100.
-     * @param {Function} [callback]
+     * @param {Function} callback
      */
 	listUnfinishedLargeFiles(data, callback) {
 		return this.request({
@@ -394,7 +397,7 @@ const b2CloudStorage = class {
      * `b2_delete_unfinished_large_file` Cancels the upload of a large file, and deletes all of the parts that have been uploaded.
      * @param {Object} data Message Body Parameters
      * @param {String} data.fileId The ID returned by b2_start_large_file.
-     * @param {Function} [callback]
+     * @param {Function} callback
      */
 	cancelLargeFile(data, callback) {
 		return this.request({
@@ -407,7 +410,7 @@ const b2CloudStorage = class {
 	/**
      * `b2_get_file_info` Gets information about one file stored in B2.
      * @param {String} fileId The ID of the file, as returned by `b2_upload_file`, `b2_hide_file`, `b2_list_file_names`, or `b2_list_file_versions`.
-     * @param {Function} [callback]
+     * @param {Function} callback
      */
 	getFileInfo(fileId, callback) {
 		return this.request({
@@ -425,7 +428,7 @@ const b2CloudStorage = class {
      * @param {String} [data.accountId] The ID of your account. When unset will use the `b2_authorize` results `accountId`.
      * @param {String} [data.bucketId] When bucketId is specified, the result will be a list containing just this bucket, if it's present in the account, or no buckets if the account does not have a bucket with this ID.
      * @param {Array} [data.bucketTypes] One of: "allPublic", "allPrivate", "snapshot", or other values added in the future. "allPublic" means that anybody can download the files is the bucket; "allPrivate" means that you need an authorization token to download them; "snapshot" means that it's a private bucket containing snapshots created on the B2 web site.
-     * @param {Function} [callback]
+     * @param {Function} callback
      */
 	listBuckets(data, callback) {
 		if (!callback && data) {
@@ -445,13 +448,13 @@ const b2CloudStorage = class {
 
 
 	/**
-     * `b2_copy_part` Creates a new file by copying from an existing file.
+     * `b2_copy_part` Copies from an existing file, storing it as a part of a large file which has already been started with `b2_start_large_file`.
      * @param {Object} data Message Body Parameters
      * @param {String} data.sourceFileId The ID of the source file being copied.
      * @param {String} data.largeFileId The ID of the large file the part will belong to, as returned by b2_start_large_file.
      * @param {Number} data.partNumber A number from 1 to 10000. The parts uploaded for one file must have contiguous numbers, starting with 1.
-     * @param {Object} [data.range] The range of bytes to copy. If not provided, the whole source file will be copied.
-     * @param {Function} [callback]
+     * @param {String} [data.range] The range of bytes to copy, such as `bytes=0-999`. If not provided, the whole source file will be copied.
+     * @param {Function} callback
      */
 	copyFilePart(data, callback) {
 		return this.request({
@@ -466,17 +469,18 @@ const b2CloudStorage = class {
      * @param {Object} data Message Body Parameters
      * @param {String} data.sourceFileId The ID of the source file being copied.
      * @param {String} data.fileName The name of the new file being created.
-     * @param {Number} [data.size] Size of the file. If not specified will be looked up with an extra class C API call to `b2_get_file_info`.
+     * @param {Number} [data.size] Size of the file. If `size`, `hash`, `destinationBucketId` and `contentType` are not all set, they will be looked up with an extra class C API call to `b2_get_file_info`.
+     * @param {String} [data.hash] sha1 hash of the source file.
      * @param {String} [data.destinationBucketId] The ID of the bucket where the copied file will be stored. Uses original file bucket when unset.
-     * @param {String} [data.range] The range of bytes to copy. If not provided, the whole source file will be copied.
-     * @param {String} [data.metadataDirective] The strategy for how to populate metadata for the new file.
+     * @param {String} [data.range] The range of bytes to copy, such as `bytes=0-999`. If not provided, the whole source file will be copied. Only used for small copies.
+     * @param {('COPY'|'REPLACE')} [data.metadataDirective] The strategy for how to populate metadata for the new file. Only used for small copies.
      * @param {String} [data.contentType] Must only be supplied if the metadataDirective is REPLACE. The MIME type of the content of the file, which will be returned in the Content-Type header when downloading the file.
-     * @param {Function} [data.onUploadProgress] Callback function on progress of entire copy
+     * @param {Function} [data.onUploadProgress] Callback function on progress of entire copy. Only fired for large copies.
      * @param {Number} [data.progressInterval] How frequently the `onUploadProgress` callback is fired during upload
      * @param {Number} [data.partSize] Overwrite the default part size as defined by the b2 authorization process
      * @param {Object} [data.fileInfo] Must only be supplied if the metadataDirective is REPLACE. This field stores the metadata that will be stored with the file.
-     * @param {Function} [callback]
-     * @returns {object} Returns an object with 3 helper methods: `cancel()`, `progress()`, & `info()`
+     * @param {Function} callback
+     * @returns {object|undefined} Returns an object with 3 helper methods: `cancel()`, `progress()`, & `info()`, or `undefined` when not authorized.
      */
 	copyFile(data, callback) {
 		if (!this.authData) {
@@ -584,7 +588,7 @@ const b2CloudStorage = class {
      * @param {Object} [data.bucketInfo] User-defined information to be stored with the bucket: a JSON object mapping names to values. See Buckets. Cache-Control policies can be set here on a global level for all the files in the bucket.
      * @param {Array} [data.corsRules] The initial list (a JSON array) of CORS rules for this bucket. See CORS Rules for an overview and the rule structure.
      * @param {Array} [data.lifecycleRules] The initial list (a JSON array) of lifecycle rules for this bucket. Structure defined below. See Lifecycle Rules.
-     * @param {Function} [callback]
+     * @param {Function} callback
      */
 	createBucket(data, callback) {
 		if (!this.authData) {
@@ -609,8 +613,8 @@ const b2CloudStorage = class {
      * @param {Object} [data.bucketInfo] User-defined information to be stored with the bucket: a JSON object mapping names to values. See Buckets. Cache-Control policies can be set here on a global level for all the files in the bucket.
      * @param {Array} [data.corsRules] The initial list (a JSON array) of CORS rules for this bucket. See CORS Rules for an overview and the rule structure.
      * @param {Array} [data.lifecycleRules] The initial list (a JSON array) of lifecycle rules for this bucket. Structure defined below. See Lifecycle Rules.
-     * @param {Array} [data.ifRevisionIs] When set, the update will only happen if the revision number stored in the B2 service matches the one passed in. This can be used to avoid having simultaneous updates make conflicting changes.
-     * @param {Function} [callback]
+     * @param {Number} [data.ifRevisionIs] When set, the update will only happen if the revision number stored in the B2 service matches the one passed in. This can be used to avoid having simultaneous updates make conflicting changes.
+     * @param {Function} callback
      */
 	updateBucket(data, callback) {
 		if (!this.authData) {
@@ -631,7 +635,7 @@ const b2CloudStorage = class {
      * @param {Object|String} data Message Body Parameters. If a string is provided it will be treated as the `bucketId`.
      * @param {String} data.bucketId The unique ID of the bucket.
      * @param {String} [data.accountId] The ID of your account. When unset will use the `b2_authorize` results `accountId`.
-     * @param {Function} [callback]
+     * @param {Function} callback
      */
 	deleteBucket(data, callback) {
 		if (!this.authData) {
@@ -656,13 +660,13 @@ const b2CloudStorage = class {
 
 	/**
      * `b2_list_file_names` Lists the names of all files in a bucket, starting at a given name.
-     * @param {Object} data Message Body Parameters. If a string is provided it will be treated as the `bucketId`.
+     * @param {Object} data Message Body Parameters.
      * @param {String} data.bucketId The unique ID of the bucket.
      * @param {String} [data.startFileName] The first file name to return. If there is a file with this name, it will be returned in the list. If not, the first file name after this the first one after this name.
      * @param {Number} [data.maxFileCount] The maximum number of files to return from this call. The default value is 100, and the maximum is 10000. Passing in 0 means to use the default of 100.
      * @param {String} [data.prefix] Files returned will be limited to those with the given prefix. Defaults to the empty string, which matches all files.
      * @param {String} [data.delimiter] files returned will be limited to those within the top folder, or any one subfolder. Defaults to NULL. Folder names will also be returned. The delimiter character will be used to "break" file names into folders.
-     * @param {Function} [callback]
+     * @param {Function} callback
      */
 	listFileNames(data, callback) {
 		return this.request({
@@ -674,14 +678,14 @@ const b2CloudStorage = class {
 
 	/**
      * `b2_list_file_versions` Lists all of the versions of all of the files contained in one bucket, in alphabetical order by file name, and by reverse of date/time uploaded for versions of files with the same name.
-     * @param {Object} data Message Body Parameters. If a string is provided it will be treated as the `bucketId`.
+     * @param {Object} data Message Body Parameters.
      * @param {String} data.bucketId The unique ID of the bucket.
      * @param {String} [data.startFileName] The first file name to return. If there is a file with this name, it will be returned in the list. If not, the first file name after this the first one after this name.
-     * @param {Number} [data.startFileId] The first file ID to return. startFileName must also be provided if startFileId is specified.
+     * @param {String} [data.startFileId] The first file ID to return. startFileName must also be provided if startFileId is specified.
      * @param {Number} [data.maxFileCount] The maximum number of files to return from this call. The default value is 100, and the maximum is 10000. Passing in 0 means to use the default of 100.
      * @param {String} [data.prefix] Files returned will be limited to those with the given prefix. Defaults to the empty string, which matches all files.
      * @param {String} [data.delimiter] files returned will be limited to those within the top folder, or any one subfolder. Defaults to NULL. Folder names will also be returned. The delimiter character will be used to "break" file names into folders.
-     * @param {Function} [callback]
+     * @param {Function} callback
      */
 	listFileVersions(data, callback) {
 		return this.request({
@@ -693,11 +697,11 @@ const b2CloudStorage = class {
 
 	/**
      * `b2_list_keys` Lists application keys associated with an account.
-     * @param {Object} [data] Message Body Parameters. If a string is provided it will be treated as the `bucketId`.
+     * @param {Object} [data] Message Body Parameters.
      * @param {String} [data.accountId] The ID of your account. When unset will use the `b2_authorize` results `accountId`.
      * @param {Number} [data.maxKeyCount] The maximum number of keys to return in the response. Default is 100, maximum is 10000.
      * @param {String} [data.startApplicationKeyId] The first key to return. Used when a query hits the maxKeyCount, and you want to get more. Set to the value returned as the nextApplicationKeyId in the previous query.
-     * @param {Function} [callback]
+     * @param {Function} callback
      */
 	listKeys(data, callback) {
 		if (!this.authData) {
@@ -726,7 +730,7 @@ const b2CloudStorage = class {
      * @param {Number} [data.validDurationInSeconds] When provided, the key will expire after the given number of seconds, and will have expirationTimestamp set. Value must be a positive integer, and must be less than 1000 days (in seconds).
      * @param {String} [data.bucketId] When present, the new key can only access this bucket. When set, only these capabilities can be specified: `listBuckets`, `listFiles`, `readFiles`, `shareFiles`, `writeFiles`, and `deleteFiles`.
      * @param {String} [data.namePrefix] When present, restricts access to files whose names start with the prefix. You must set `bucketId` when setting this.
-     * @param {Function} [callback]
+     * @param {Function} callback
      */
 	createKey(data, callback) {
 		if (!this.authData) {
@@ -745,7 +749,7 @@ const b2CloudStorage = class {
 	/**
      * `b2_delete_key` Deletes the application key specified.
      * @param {String} applicationKeyId The key to delete.
-     * @param {Function} [callback]
+     * @param {Function} callback
      */
 	deleteKey(applicationKeyId, callback) {
 		return this.request({
@@ -764,7 +768,7 @@ const b2CloudStorage = class {
      * @param {Object} data Message Body Parameters.
      * @param {String} data.fileName The name of the file.
      * @param {String} data.fileId The ID of the file, as returned by `b2_upload_file`, `b2_list_file_names`, or `b2_list_file_versions`.
-     * @param {Function} [callback]
+     * @param {Function} callback
      */
 	deleteFileVersion(data, callback) {
 		return this.request({
@@ -783,7 +787,7 @@ const b2CloudStorage = class {
      * @param {String} [data.Authorization] An account authorization token.
      * @param {String} [data.Range] A standard byte-range request, which will return just part of the stored file.
      * @param {String} [data.b2ContentDisposition] If this is present, B2 will use it as the value of the 'Content-Disposition' header, overriding any 'b2-content-disposition' specified when the file was uploaded.
-     * @param {Function} [callback]
+     * @param {Function} callback
      */
 	downloadFileById(data, callback) {
 		if (!callback && typeof(callback) === 'function') {
@@ -821,7 +825,7 @@ const b2CloudStorage = class {
      * @param {String} [data.Authorization] An account authorization token.
      * @param {String} [data.Range] A standard byte-range request, which will return just part of the stored file.
      * @param {String} [data.b2ContentDisposition] If this is present, B2 will use it as the value of the 'Content-Disposition' header, overriding any 'b2-content-disposition' specified when the file was uploaded.
-     * @param {Function} [callback]
+     * @param {Function} callback
      */
 	downloadFileByName(data, callback) {
 		const requestData = {
@@ -848,8 +852,8 @@ const b2CloudStorage = class {
      * @param {String} data.bucketId The identifier for the bucket.
      * @param {String} data.fileNamePrefix The file name prefix of files the download authorization token will allow `b2_download_file_by_name` to access.
      * @param {Number} data.validDurationInSeconds The number of seconds before the authorization token will expire. The minimum value is 1 second. The maximum value is 604800 which is one week in seconds.
-     * @param {Number} [data.b2ContentDisposition] If this is present, download requests using the returned authorization must include the same value for b2ContentDisposition. The value must match the grammar specified in RFC 6266 (except that parameter names that contain an '*' are not allowed).
-     * @param {Function} [callback]
+     * @param {String} [data.b2ContentDisposition] If this is present, download requests using the returned authorization must include the same value for b2ContentDisposition. The value must match the grammar specified in RFC 6266 (except that parameter names that contain an '*' are not allowed).
+     * @param {Function} callback
      */
 	getDownloadAuthorization(data, callback) {
 		return this.request({
@@ -864,7 +868,7 @@ const b2CloudStorage = class {
      * @param {Object} data Message Body Parameters.
      * @param {String} data.bucketId The bucket containing the file to hide.
      * @param {String} data.fileName The name of the file to hide.
-     * @param {Function} [callback]
+     * @param {Function} callback
      */
 	hideFile(data, callback) {
 		return this.request({
@@ -878,8 +882,8 @@ const b2CloudStorage = class {
      * Helper method: Request wrapper used to call Backblaze B2 API. All class methods consume this method internally.
      * @param {object} data Options object. Matches the same of the [`request`](https://github.com/request/request) npm module. The options listed below are changed or modified for this api.
      * @param {string} data.url URI path to append after the hostname, api path, and version.
-     * @param {boolean} data.appendPath (internal) When set to false will prevent extra URI and hostname changes. Most useful when combined with `apiUrl`
-     * @param {boolean} data.apiUrl (internal) Full URL path or hostname to replace. Most useful when combined with `appendPath`.
+     * @param {boolean} [data.appendPath] (internal) When set to false will prevent extra URI and hostname changes. Most useful when combined with `apiUrl`
+     * @param {string} [data.apiUrl] (internal) Full URL path or hostname to replace. Most useful when combined with `appendPath`.
      * @param {Function} callback [description]
      */
 	request(data, callback) {
@@ -957,7 +961,7 @@ const b2CloudStorage = class {
      * Helper method: Gets sha1 hash from a file read stream.
      * @private
      * @param {Stream} fileStream File stream from `fs.readFileStream`.
-     * @param {Function} [callback]
+     * @param {Function} callback
      */
 	getHash(fileStream, callback) {
 		const hash = createHash('sha1');
@@ -973,7 +977,7 @@ const b2CloudStorage = class {
      * @private
      * @param {String} filename Path to filename to get sha1 hash.
      * @param {Object} [streamOptions] Options passed through to `fs.createReadStream`.
-     * @param {Function} [callback]
+     * @param {Function} callback
      */
 	getFileHash(filename, streamOptions, callback) {
 		if (typeof streamOptions === 'function') {
@@ -986,8 +990,8 @@ const b2CloudStorage = class {
 	/**
      * Helper method: Gets file stat info before upload.
      * @private
-     * @param {String} Path to filename to get file stats.
-     * @param {Function} [callback]
+     * @param {String} filename Path to filename to get file stats.
+     * @param {Function} callback
      */
 	getStat(filename, callback) {
 		return fs.stat(filename, callback);
@@ -999,11 +1003,11 @@ const b2CloudStorage = class {
      * @param {String} data.sourceFileId The ID of the source file being copied.
      * @param {String} data.fileName The name of the new file being created.
      * @param {String} [data.destinationBucketId] The ID of the bucket where the copied file will be stored. Uses original file bucket when unset.
-     * @param {Object} [data.range] The range of bytes to copy. If not provided, the whole source file will be copied.
+     * @param {String} [data.range] The range of bytes to copy, such as `bytes=0-999`. If not provided, the whole source file will be copied.
      * @param {String} [data.metadataDirective] The strategy for how to populate metadata for the new file.
      * @param {String} [data.contentType] Must only be supplied if the metadataDirective is REPLACE. The MIME type of the content of the file, which will be returned in the Content-Type header when downloading the file.
      * @param {Object} [data.fileInfo] Must only be supplied if the metadataDirective is REPLACE. This field stores the metadata that will be stored with the file.
-     * @param {Function} [callback]
+     * @param {Function} callback
      * @returns {object} Returns an object with 1 helper method: `cancel()`
      */
 	copySmallFile(data, callback) {
@@ -1022,19 +1026,20 @@ const b2CloudStorage = class {
 	}
 
 	/**
-     * Helper function for `b2_copy_file` Creates a new file by copying from an existing file. Limited to 5GB
+     * Helper function for `b2_copy_part` Creates a new large file by copying from an existing file in parallel parts.
      * @param {Object} data Message Body Parameters
      * @param {String} data.sourceFileId The ID of the source file being copied.
      * @param {String} data.fileName The name of the new file being created.
-     * @param {String} data.destinationBucketId The ID of the bucket where the copied file will be stored. Uses original file bucket when unset.
-     * @param {String} data.contentType Must only be supplied if the metadataDirective is REPLACE. The MIME type of the content of the file, which will be returned in the Content-Type header when downloading the file.
+     * @param {String} data.destinationBucketId The ID of the bucket where the copied file will be stored.
+     * @param {String} data.contentType The MIME type of the content of the file, which will be returned in the Content-Type header when downloading the file.
      * @param {Number} data.size Content size of target large file
-     * @param {String} data.hash sha1 hash for the target large file
+     * @param {String} [data.hash] sha1 hash for the target large file
      * @param {Function} [data.onUploadProgress] Callback function on progress of entire copy
      * @param {Number} [data.progressInterval] How frequently the `onUploadProgress` callback is fired during upload
      * @param {Number} [data.partSize] Overwrite the default part size as defined by the b2 authorization process
-     * @param {Object} [data.fileInfo] Must only be supplied if the metadataDirective is REPLACE. This field stores the metadata that will be stored with the file.
-     * @param {Function} [callback]
+     * @param {Object} [data.fileInfo] This field stores the metadata that will be stored with the file.
+     * @param {Function} callback
+     * @returns {object|undefined} Returns an object with 3 helper methods: `cancel()`, `progress()`, & `info()`, or `undefined` when not authorized.
      */
 	copyLargeFile(data, callback) {
 		if (!this.authData) {
