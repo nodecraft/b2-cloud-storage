@@ -43,20 +43,20 @@
 	"devDependencies": {
 		"@nodecraft/eslint-config": "^56.0.0",
 		"@stylistic/eslint-plugin": "^6.1.0",
-		"@types/node": "^24.19.5",
+		"@types/node": "^26.6.12",
 		"eslint": "^10.16.0",
 		"eslint-plugin-import-newlines": "^2.1.0",
 		"eslint-plugin-import-x": "^4.19.0",
 		"eslint-plugin-n": "^18.6.0",
 		"eslint-plugin-regexp": "^3.3.3",
-		"eslint-plugin-unicorn": "^80.0.0",
+		"eslint-plugin-unicorn": "^81.0.2",
 		"globals": "^17.15.0",
 		"jsdoc-to-markdown": "^9.1.3",
 		"mocha": "^12.0.3",
 		"nock": "^15.0.7",
 		"nyc": "18.0.0",
 		"semantic-release": "^26.0.2",
-		"typescript": "^6.0.3",
+		"typescript": "^7.0.2",
 		"typescript-eslint": "^8.75.0"
 	},
 	"engines": {
